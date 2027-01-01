@@ -11,34 +11,43 @@ r_u32 rda5981_get_flash_size(void)
     return flash_size;
 }
 
-// Read-only command sequence used by the RDA5981 serial flasher.
-// Run it from SRAM, including the bounded waits, with interrupts masked.
-static inline __attribute__((always_inline)) int spi_ready(volatile r_u32 *spi)
+static __attribute__((section(".ramfunc"), noinline)) void wait_busy_down(void)
 {
-    for (unsigned i = 0; i < 4096; i++)
-        if (!(spi[3] & 1U)) return 1;
-    return 0;
+    while((READ_REG32(FLASH_CTL_STATUS_REG) & 1U) != 0U);
+}
+
+static __attribute__((section(".ramfunc"), noinline)) void spi_wip_reset(void)
+{
+    do
+    {
+        WRITE_REG32(FLASH_CTL_TX_CMD_ADDR_REG, 0x05);
+        wait_busy_down();
+    } while((READ_REG32(FLASH_CTL_RX_FIFO_DATA_REG) & 1U) != 0U);
+}
+
+static __attribute__((section(".ramfunc"), noinline)) void spi_write_reset(void)
+{
+    WRITE_REG32(FLASH_CTL_TX_CMD_ADDR_REG, 0x06);
+    wait_busy_down();
+    do
+    {
+        WRITE_REG32(FLASH_CTL_TX_CMD_ADDR_REG, 0x05);
+        wait_busy_down();
+    } while((READ_REG32(FLASH_CTL_RX_FIFO_DATA_REG) & 1U) != 0U);
 }
 
 static __attribute__((section(".ramfunc"), noinline)) r_u32 read_jedec_id(void)
 {
-    volatile r_u32 *spi = (volatile r_u32 *)FLASH_CTL_REG_BASE;
-    if (!spi_ready(spi)) return 0;
-    r_u32 saved = spi[1], id = 0;
-    spi[1] = 3U << 8;
-    for (unsigned i = 0; i < 3; i++) (void)spi[4]; // drain stale RX bytes
-    for (unsigned i = 0; i < 32; i++) {
-        spi[0] = 0x05; // read status, wait for WIP to clear
-        if (!spi_ready(spi)) break;
-        if (spi[4] & 1U) continue;
-        spi[0] = 0x9f;
-        if (!spi_ready(spi)) break;
-        for (unsigned j = 0; j < 3; j++)
-            id = (id << 8) | (spi[4] & 0xffU);
-        break;
-    }
-    spi[1] = saved;
-    return id;
+    spi_wip_reset();
+    WRITE_REG32(FLASH_CTL_TX_BLOCK_SIZE_REG, 3 << 8);
+    wait_busy_down();
+    spi_wip_reset();
+    WRITE_REG32(FLASH_CTL_TX_CMD_ADDR_REG, 0x9F);
+    wait_busy_down();
+    uint32_t status3 = READ_REG32(FLASH_CTL_RX_FIFO_DATA_REG);
+    uint32_t status4 = READ_REG32(FLASH_CTL_RX_FIFO_DATA_REG);
+    uint32_t status5 = READ_REG32(FLASH_CTL_RX_FIFO_DATA_REG);
+    return ((status3 & 0xFF) << 16) | ((status4 & 0xFF) << 8) | (status5 & 0xFF);
 }
 
 void rda5981_detect_flash_size(void)
@@ -115,19 +124,11 @@ out:
 
 void rda5981_spi_flash_erase_64KB_block(r_u32 addr)
 {
-    if (rda_ccfg_hwver() < 4) {
-        spi_wip_reset();
-        spi_write_reset();
-        WRITE_REG32(FLASH_CTL_TX_CMD_ADDR_REG, CMD_64KB_BLOCK_ERASE | (addr<<8));
-        wait_busy_down();
-        spi_wip_reset();
-    } else {
-        spi_wip_reset_4();
-        spi_write_reset_4();
-        WRITE_REG32(FLASH_CTL_TX_CMD_ADDR_REG, CMD_64KB_BLOCK_ERASE | (addr<<8));
-        wait_busy_down_4();
-        spi_wip_reset_4();
-    }
+    spi_wip_reset();
+    spi_write_reset();
+    WRITE_REG32(FLASH_CTL_TX_CMD_ADDR_REG, CMD_64KB_BLOCK_ERASE | (addr<<8));
+    wait_busy_down();
+    spi_wip_reset();
 }
 void rda5981_spi_erase_partition(void *src, r_u32 counts)
 {

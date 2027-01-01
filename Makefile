@@ -46,8 +46,6 @@ SRC_C = \
   wifi/rda59xx_daemon.c \
   wifi/rda59xx_lwip.c \
   wifi/rda_sys_wrapper.c \
-  main.c \
-  lwip/src/apps/mqtt/mqtt.c \
   lwip/src/api/api_lib.c \
   lwip/src/api/api_msg.c \
   lwip/src/api/err.c \
@@ -110,7 +108,7 @@ CFLAGS = -specs=nano.specs -Os -mcpu=cortex-m4 -mthumb -mthumb-interwork \
   -I./startup -I./wifi/inc -I./freertos/include \
   -I./freertos/portable/GCC/ARM_CM4F \
   -I./lwip/contrib/ports/freertos/include \
-  -I./lwip/src/include
+  -I./lwip/src/include -flto
 
 CPPFLAGS = $(CFLAGS)
 
@@ -120,7 +118,7 @@ LDFLAGS = -u _printf_float -Wl,--wrap=printf -Wl,--wrap=puts \
   -mfloat-abi=softfp -specs=nano.specs -specs=nosys.specs \
   -Wl,-Map=$(BUILD_DIR)/output.map -fno-lto -nostartfiles \
   -Wl,--print-memory-usage -L./wifi/lib/TOOLCHAIN_GCC_ARM \
-  -Wl,--gc-sections -lwifi_sta_ap -lm
+  -Wl,--gc-sections -lwifi_sta_ap -lm -flto
   
 include $(OBK_DIR)/platforms/RDA5981/OpenBeken.mk
 

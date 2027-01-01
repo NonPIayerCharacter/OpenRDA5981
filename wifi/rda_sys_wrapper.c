@@ -546,6 +546,7 @@ int __wrap_puts(const char *s)
     return __wrap_printf("%s\n", s);
 }
 
+__attribute__((used))
 void *__wrap_calloc(size_t n, size_t size)
 {
     if (size && n > SIZE_MAX / size)
@@ -566,6 +567,7 @@ void aos_free(void* mem)
     vPortFree(mem);
 }
 //void* aos_realloc(void* mem, unsigned int size);
+__attribute__((used))
 void* __wrap_realloc(void* mem, unsigned int size)
 {
     return pvPortRealloc(mem, size);
@@ -575,10 +577,12 @@ char* r_strcat(char* s1, const char* s2)
 {
     return strcat(s1, s2);
 }
+__attribute__((used))
 void* __wrap_malloc(unsigned int size)
 {
     return pvPortMalloc(size);
 }
+__attribute__((used))
 void __wrap_free(void* mem)
 {
     vPortFree(mem);

@@ -249,6 +249,7 @@ void NMI_Handler(void)
     mbed_error_printf("#E NMI_Handler\n");
 }
 
+__attribute__((used))
 void HardFault_Handler_C(struct pt_regs *pt_regs)
 {
     if (CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk) {
@@ -260,6 +261,7 @@ void HardFault_Handler_C(struct pt_regs *pt_regs)
     panic();
 }
 
+__attribute__((used))
 void MemManage_Handler_C(struct pt_regs *pt_regs)
 {
     mbed_error_printf("#E MemManage_Handler\n");
@@ -267,6 +269,7 @@ void MemManage_Handler_C(struct pt_regs *pt_regs)
     panic();
 }
 
+__attribute__((used))
 void BusFault_Handler_C(struct pt_regs *pt_regs)
 {
     mbed_error_printf("#E BusFault_Handler\n");
@@ -274,6 +277,7 @@ void BusFault_Handler_C(struct pt_regs *pt_regs)
     panic();
 }
 
+__attribute__((used))
 void UsageFault_Handler_C(struct pt_regs *pt_regs)
 {
     mbed_error_printf("#E UsageFault_Handler\n");

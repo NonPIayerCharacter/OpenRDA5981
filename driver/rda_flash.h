@@ -25,9 +25,14 @@
 #define RDA5991H_PARTITION_TABLE_END_ADDR 0x18001000 //partition table end addr
 
 #define FLASH_CTL_REG_BASE 0x17fff000
-#define FLASH_CTL_TX_CMD_ADDR_REG (FLASH_CTL_REG_BASE + 0x00)
+#define FLASH_CTL_TX_CMD_ADDR_REG   (FLASH_CTL_REG_BASE + 0x00)
+#define FLASH_CTL_TX_BLOCK_SIZE_REG (FLASH_CTL_REG_BASE + 0x04)
+#define FLASH_CTL_TX_FIFO_DATA_REG  (FLASH_CTL_REG_BASE + 0x08)
+#define FLASH_CTL_STATUS_REG        (FLASH_CTL_REG_BASE + 0x0C)
+#define FLASH_CTL_RX_FIFO_DATA_REG  (FLASH_CTL_REG_BASE + 0x10)
 #define RDA_FLASH_DEFAULT_SIZE 0x100000U
 #define CMD_64KB_BLOCK_ERASE (0x000000d8UL)
+#define READ_REG32(addr)         (*((volatile unsigned int *)(addr)))
 #define WRITE_REG32(REG, VAL)    ((*(volatile unsigned int*)(REG)) = (unsigned int)(VAL))
 
 #define FLASH_ERASE_FUN_ADDR 0x21f1//smartlink_erase_for_mbed
@@ -39,9 +44,6 @@
 #define spi_flash_flush_cache_addr 0x1ecd//spi_flash_flush_cache
 #define spi_flash_cfg_cache_addr 0x1e9f//spi_flash_cfg_cache
 #define spi_flash_erase_4KB_sector_addr 0x23a3
-#define spi_wip_reset_addr 0x1d8b
-#define spi_write_reset_addr 0x1d9f
-#define wait_busy_down_addr 0x1d81
 
 #define FLASH_ERASE_FUN_ADDR_4 0x2221//smartlink_erase_for_mbed
 #define FLASH_WRITE_FUN_ADDR_4 0x2271//smartlink_write_for_mbed
@@ -52,44 +54,11 @@
 #define spi_flash_flush_cache_addr_4 0x1efd//spi_flash_flush_cache
 #define spi_flash_cfg_cache_addr_4 0x1ecf//spi_flash_cfg_cache
 #define spi_flash_erase_4KB_sector_addr_4 0x23d3
-#define spi_wip_reset_addr_4 0x1dbb
-#define spi_write_reset_addr_4 0x1dcf
-#define wait_busy_down_addr_4 0x1db1
 
 /*
  * return 0 if find
  */
 void rda5981_spi_erase_partition(void *src, r_u32 counts);
-
-static inline void wait_busy_down(void)
-{
-    ((void(*)(void))wait_busy_down_addr)();
-}
-
-static inline void spi_write_reset(void)
-{
-    ((void(*)(void))spi_write_reset_addr)();
-}
-
-static inline void spi_wip_reset(void)
-{
-    ((void(*)(void))spi_wip_reset_addr)();
-}
-
-static inline void wait_busy_down_4(void)
-{
-    ((void(*)(void))wait_busy_down_addr_4)();
-}
-
-static inline void spi_write_reset_4(void)
-{
-    ((void(*)(void))spi_write_reset_addr_4)();
-}
-
-static inline void spi_wip_reset_4(void)
-{
-    ((void(*)(void))spi_wip_reset_addr_4)();
-}
 
 static inline void spi_flash_enable_cache(void)
 {
