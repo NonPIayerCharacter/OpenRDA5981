@@ -18,6 +18,10 @@
 
 #include "device.h"
 
+/* PA0/PB1 support 8-bit PWL brightness only. Period and pulse width
+ * requests have no effect. PB2 is the separate limited-duty LPG. */
+#define RDA_PWM_HAS_PWL 1
+
 
 #ifdef __cplusplus
 extern "C" {

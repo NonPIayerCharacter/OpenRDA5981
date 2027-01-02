@@ -118,6 +118,25 @@ void pwmout_clk_set(pwmout_t *obj, int src, int div)
     PWM_CLKSRC_REG = reg_val | (0x01UL << (24 + clk_idx));
 }
 
+/* PWL0/1 are non-periodic brightness outputs. Keep the two endpoints
+ * static on GPIO and enable PWL only for intermediate levels. */
+static void pwl_write(pwmout_t *obj, uint32_t level)
+{
+    const uint32_t enable = 1UL << 16;
+    uint32_t cfg = *obj->CFGR & ~(enable | 0xffUL);
+    if (level > 255)
+        level = 255;
+    obj->pulsewidth_ticks = level;
+    if (level == 0 || level == 255) {
+        gpio_t gpio;
+        gpio_init_out_ex(&gpio, obj->pin, level != 0);
+        *obj->CFGR = cfg | level;
+    } else {
+        *obj->CFGR = cfg | enable | level;
+        pinmap_pinout(obj->pin, PinMap_PWM);
+    }
+}
+
 void pwmout_init(pwmout_t* obj, PinName pin)
 {
     /* determine the channel */
@@ -161,18 +180,14 @@ void pwmout_init(pwmout_t* obj, PinName pin)
     } else {
         /* default to 20MHz / 2 */
         pwmout_clk_set(obj, 1, 0);
-        //do not need to div
-        obj->period_ticks_max = 0x0FFUL; // TBD
-        obj->period_ticks_min = 0x001UL;
+        obj->period_ticks_max = obj->period_ticks_min = obj->period_ticks = 255;
         obj->base_clk_ptr = &(BaseClk_PWM[2]);
+        pwl_write(obj, 0);
+        return;
     }
 
     // default to half of max period
-    if (PWM_5 >= pwm) {
     pwmout_period_us(obj, (obj->period_ticks_max * 1e6) / (*(obj->base_clk_ptr)) / 2);
-    }
-    //PWM6 PWM7 has no period
-    //pwmout_write    (obj, 0.5f);
 
     // Wire pinout
     pinmap_pinout(pin, PinMap_PWM);
@@ -381,13 +396,10 @@ void pwmout_write(pwmout_t* obj, float value)
         value = 1.0;
     }
 
-    /* Set channel match to percentage */
-    if(PWM_5 >= (PWMName)obj->channel){
-        ticks = (uint32_t)((float)(obj->period_ticks) * value);
-    }
-    else if(PWM_6 <= (PWMName)obj->channel){
-        obj->period_ticks = 0xFF;
-        ticks = (uint32_t)((float)(obj->period_ticks) * value);
+    ticks = (uint32_t)((float)obj->period_ticks * value);
+    if (obj->channel >= PWM_6) {
+        pwl_write(obj, ticks);
+        return;
     }
     if (0 == ticks) {
         obj->pulsewidth_ticks = 0;
@@ -411,8 +423,10 @@ void pwmout_write(pwmout_t* obj, float value)
 void pwmout_write_ext(pwmout_t* obj, uint32_t value)
 {
     uint32_t ticks;
-
-
+    if (obj->channel >= PWM_6) {
+        pwl_write(obj, value);
+        return;
+    }
     ticks = value;
     if (0 == ticks) {
         obj->pulsewidth_ticks = 0;
@@ -579,7 +593,9 @@ void pwmout_period_ms(pwmout_t* obj, int ms)
 void pwmout_period_us(pwmout_t* obj, int us)
 {
     uint32_t ticks;
-    MBED_ASSERT(PWM_5 >= (PWMName)(obj->channel));
+    MBED_ASSERT(PWM_7 >= (PWMName)(obj->channel));
+    if (obj->channel >= PWM_6)
+        return; /* PWL has no programmable period or pulse width. */
 
     /* Check if already started */
     if(is_pwmout_started(obj))
@@ -623,6 +639,8 @@ void pwmout_pulsewidth_us(pwmout_t* obj, int us)
     uint32_t ticks;
 
     MBED_ASSERT(PWM_7 >= (PWMName)(obj->channel));
+    if (obj->channel >= PWM_6)
+        return; /* PWL has no programmable period or pulse width. */
 
     /* Check if already started */
     if(is_pwmout_started(obj))
@@ -750,13 +768,6 @@ static void pwmout_update_cfgreg(pwmout_t* obj)
         uint32_t lpg_field_ontime = (0x01UL << 4) & (0xFUL << 4); // to be confirm
         uint32_t lpg_field_period = (obj->period_ticks << 4) & (0x7UL << 16);
         *(obj->CFGR) = reg_val | lpg_field_ontime | lpg_field_period;
-    } else if(PWM_6 == (PWMName)(obj->channel)){
-        uint32_t reg_val = *(obj->CFGR) & ~(0xFF);
-        *(obj->CFGR) = reg_val | (obj->pulsewidth_ticks);//1~254
-    } else{
-        //PWM_7
-        uint32_t reg_val = *(obj->CFGR) & ~(0xFF);
-        *(obj->CFGR) = reg_val | (obj->pulsewidth_ticks);//1~254
     }
 }
 static void pwmout_cfgreg(pwmout_t* obj)
@@ -780,13 +791,6 @@ static void pwmout_cfgreg(pwmout_t* obj)
         uint32_t lpg_field_ontime = (0x01UL << 4) & (0xFUL << 4); // to be confirm
         uint32_t lpg_field_period = (obj->period_ticks << 4) & (0x7UL << 16);
         *(obj->CFGR) = reg_val | lpg_field_ontime | lpg_field_period;
-    } else if(PWM_6 == (PWMName)(obj->channel)){
-        uint32_t reg_val = *(obj->CFGR) & ~(0xFF);
-        *(obj->CFGR) = reg_val | (obj->pulsewidth_ticks);//1~254
-    } else{
-        //PWM_7
-        uint32_t reg_val = *(obj->CFGR) & ~(0xFF);
-        *(obj->CFGR) = reg_val | (obj->pulsewidth_ticks);//1~254
     }
 }
 
